@@ -1,0 +1,41 @@
+name: build-ps2-elf
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build ELF with PS2SDK
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE":/src -w /src ps2dev/ps2dev:latest bash -c '
+            set -e
+            echo "PS2DEV=$PS2DEV"
+            echo "PS2SDK=$PS2SDK"
+            which ee-gcc
+            if [ ! -f "$PS2SDK/ports/lib/libgsKit.a" ] && [ ! -f "$PS2DEV/gsKit/lib/libgsKit.a" ]; then
+              echo "gsKit not found in image, building from source..."
+              command -v git >/dev/null 2>&1 || (apt-get update && apt-get install -y git)
+              git clone --depth 1 https://github.com/ps2dev/gsKit.git /tmp/gsKit
+              cd /tmp/gsKit
+              make -j2
+              make install
+              cd /src
+            fi
+            make clean
+            make -j2
+            ls -la dinobrawl.elf
+          '
+
+      - name: Upload ELF artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dinobrawl-elf
+          path: |
+            dinobrawl.elf
+            README.md
