@@ -14,13 +14,18 @@ jobs:
       - name: Build ELF with PS2SDK
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE":/src -w /src ps2dev/ps2dev:latest sh -c '
-            set -e
+            echo "PATH=$PATH"
             echo "PS2DEV=$PS2DEV PS2SDK=$PS2SDK GSKIT=$GSKIT"
-            which ee-gcc
-            echo "--- gsKit files ---"
-            ls -l "$PS2SDK/ports/lib/libgsKit.a" "$PS2SDK/ports/include/gsKit.h" 2>/dev/null || true
+            ls "$PS2DEV" || true
+            ls "$PS2DEV/ee/bin" 2>/dev/null | head -10 || true
+            find /usr/local/ps2dev -maxdepth 4 \( -name "ee-gcc" -o -name "libgsKit.a" -o -name "gsKit.h" -o -name "make" \) 2>/dev/null | head -20
+            which make || true
+            export PATH="$PS2DEV/ee/bin:$PS2DEV/bin:$PS2DEV/iop/bin:$PS2DEV/dvp/bin:$PS2SDK/bin:$PS2SDK/ports/bin:$PATH"
+            echo "--- toolchain ---"
+            which ee-gcc || true
+            ee-gcc --version 2>&1 | head -2 || true
             echo "--- build ---"
-            make clean
+            make clean || true
             make -j2
             ls -la dinobrawl.elf
           '
