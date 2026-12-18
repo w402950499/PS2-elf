@@ -14,12 +14,11 @@ jobs:
       - name: Build ELF with PS2SDK
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE":/src -w /src ps2dev/ps2dev:latest sh -c '
-            echo "--- gsKit dir ---"
-            find /usr/local/ps2dev/gsKit -maxdepth 3 2>/dev/null | head -30
-            echo "--- gsKit libs anywhere ---"
-            find /usr/local/ps2dev \( -name "libgsKit*" -o -name "libpad*" -o -name "libdraw*" \) 2>/dev/null | head -20
-            echo "--- ports ---"
-            ls /usr/local/ps2dev/ps2sdk/ports 2>/dev/null || echo "no ports dir"
+            set -e
+            apk add --no-cache make
+            make clean || true
+            make -j2
+            ls -la dinobrawl.elf
           '
 
       - name: Upload ELF artifact
