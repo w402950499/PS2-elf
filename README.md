@@ -3,9 +3,9 @@
 仿《恐龙快打》玩法的**原创**横版清版动作游戏，目标平台是 PS2 主机（自制程序 ELF）。
 不含任何《恐龙快打》原素材、角色或商标；人物、关卡、名称均为原创。
 
-> **当前状态：未编译、未在 PCSX2 或 PS2 真机上运行验证。**
-> 编写环境是 macOS，没有 PS2SDK / ps2dev 工具链，也没有 GameBuddy 制作工具链。
-> 下面是完整源码与保姆级步骤，需要你在有 PS2SDK 的环境里编译；编不过就把报错贴回来，我按报错改。
+> **当前状态：已通过 GitHub Actions（ps2dev/ps2dev 容器 + PS2SDK 15.2.0）编译成功，产出 `dinobrawl.elf`（1.5 MB，ELF 32-bit LSB MIPS N32，静态链接）。尚未在 PCSX2 或 PS2 真机上运行验证。**
+> 编译产物已下载到 `dist/dinobrawl.elf`。本机是 macOS，没有 PS2SDK 与 PCSX2，因此只完成了“编译验证”，游戏实际运行效果未实测。
+> 本轮为原创游戏原型（非街机《恐龙快打》移植），无音效。
 
 ---
 
@@ -87,33 +87,25 @@ PS2 原生程序必须用 PS2SDK 里的 `ee-gcc` 交叉编译，普通电脑的 
    ```bash
    docker pull ps2dev/ps2dev:latest
    ```
-3. 进入本项目目录（`ps2-dino-brawl`），启动容器并挂载当前目录：
+3. 进入本项目目录（`ps2-dino-brawl`），一条命令完成安装 make 与编译（镜像基于 Alpine，**没有 bash，也没有预装 make**）：
    ```bash
    # macOS / Linux
-   docker run --rm -it -v "$(pwd)":/src -w /src ps2dev/ps2dev:latest bash
+   docker run --rm -v "$(pwd)":/src -w /src ps2dev/ps2dev:latest sh -c "apk add --no-cache make && make"
    # Windows PowerShell 把 "$(pwd)" 换成 ${PWD}
    ```
-4. 在容器里确认环境：
+   镜像已自带 PS2SDK（`mips64r5900el-ps2-elf-gcc`）与 gsKit（`$PS2DEV/gsKit`，库为 `-lgskit -lgskit_toolkit -ldmakit`），无需另外安装（本项目 Makefile 已按此配置）。
+4. 想进容器手动排查时：
    ```bash
-   which ee-gcc
-   echo $PS2SDK
-   ls $PS2SDK/ports/lib/libgsKit.a 2>/dev/null || ls $PS2DEV/gsKit/lib/libgsKit.a
-   ```
-5. 如果上面的 `ls` 都找不到 `libgsKit.a`，说明镜像没带 gsKit，手动装一次：
-   ```bash
-   cd /tmp
-   git clone https://github.com/ps2dev/gsKit.git
-   cd gsKit
+   docker run --rm -it -v "$(pwd)":/src -w /src ps2dev/ps2dev:latest sh
+   # 容器内：
+   apk add --no-cache make
    make
-   make install
-   cd /src
    ```
-   装完再执行一次第 4 步确认能找到 `libgsKit.a` 和 `gsKit.h`。
 
 ### 方式 B：Linux / WSL2 原生安装
 
 安装 ps2dev 工具链（PS2SDK + ee-gcc，release 安装包或官方 docker 脚本均可），
-确认 `ee-gcc` 在 PATH 里、`$PS2SDK` 已设置，再按上面第 5 步装好 gsKit。
+确认交叉编译器（`mips64r5900el-ps2-elf-gcc` 或 `ee-gcc`）在 PATH 里、`$PS2SDK` 已设置，系统里有 `make`，并装好 gsKit（头文件 `$PS2DEV/gsKit/include`，库在 `$PS2DEV/gsKit/lib`）。
 不同发行版命令略有差异，装完以 `which ee-gcc` 有输出为准。
 
 ---
@@ -128,8 +120,8 @@ make
 ```
 
 - 成功：当前目录生成 `dinobrawl.elf`。
-- 报 `gsKit.h: No such file or directory`：`gsKit.h` 路径和 Makefile 里的 `EE_INCS` 不一致，改 `EE_INCS` 指向实际 `include` 目录。
-- 报 `cannot find -lgsKit`：`libgsKit.a` 路径和 `EE_LDFLAGS` 不一致，改 `EE_LDFLAGS` 指向实际 `lib` 目录。
+- 报 `gsKit.h: No such file or directory`：`gsKit.h` 路径和 Makefile 里的 `EE_INCS` 不一致，改 `EE_INCS` 指向实际 `include` 目录（镜像里是 `$(PS2DEV)/gsKit/include`）。
+- 报 `cannot find -lgsKit`：新版 gsKit 库名是 `libgskit.a` / `libgskit_toolkit.a` / `libdmakit.a`，用 `-lgskit -lgskit_toolkit -ldmakit`；旧版是 `-lgsKit`，按实际 `ls $PS2DEV/gsKit/lib` 结果改 `EE_LIBS`。
 - 其它报错：把完整报错贴回来。
 
 ---
@@ -179,7 +171,8 @@ ps2-dino-brawl/
 
 ## 八、已知限制与后续
 
-- **未编译、未运行验证**：gsKit / libpad 调用按公开接口书写，不保证一次编过。
+- 编译已通过（GitHub Actions）：2026-12-18 在 `w402950499/PS2-elf` 上由 `ps2dev/ps2dev:latest` 镜像（mips64r5900el-ps2-elf-gcc 15.2.0）编译链接成功；镜像自带 gsKit v2（库名 `libgskit.a`、`libgskit_toolkit.a`、`libdmakit.a`），且 Alpine 镜像需先 `apk add make`。
+- **未运行验证**：尚未在 PCSX2 或 PS2 真机运行，画面、手感、关卡推进可能存在问题；真机黑屏/报错请把现象发回来。
 - 暂无声效与 BGM：需要接 audsrv / libsd 播放程序化音效或 WAV/ADPCM。
 - 最高分不保存到记忆卡（只在本次运行期间保留）。
 - 没有过场动画、没有多角色选择、只有一关三阶段。
